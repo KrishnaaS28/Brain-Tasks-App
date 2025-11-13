@@ -1,0 +1,27 @@
+version: 0.2
+
+env:
+  variables:
+    CLUSTER_NAME: "brain-tasks-cluster"
+    AWS_REGION: "eu-north-1"
+    IMAGE_URI: "345901254349.dkr.ecr.eu-north-1.amazonaws.com/brain-tasks-app:latest"
+
+phases:
+  install:
+    commands:
+      - echo Installing kubectl...
+      - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+      - chmod +x kubectl && mv kubectl /usr/local/bin/
+      - kubectl version --client || true
+  pre_build:
+    commands:
+      - echo "Configure kubeconfig"
+      - aws eks update-kubeconfig --region $AWS_REGION --name $CLUSTER_NAME
+  build:
+    commands:
+      - echo "Updating deployment image to $IMAGE_URI"
+      - kubectl set image deployment/brain-tasks-deployment brain-tasks-app=$IMAGE_URI --record
+      - kubectl rollout status deployment/brain-tasks-deployment --timeout=120s
+  post_build:
+    commands:
+      - echo "Deploy finished"
